@@ -37,7 +37,9 @@ read section 1 of the user guide before the first connection.
   WiFi setup, the web page and buttons, the lights, the optional rev B
   activity LED change.
 - **Hardware:** one folder per board revision: `HW/REVC/` (current:
-  schematic r0.4, Gerber zip in `fab/`, 1:1 fit check, renders, generator
+  schematic r0.4 (also as a
+  [traditional wired drawing](HW/REVC/wifi-disk-ii-schematic-r0.4-traditional.svg)),
+  Gerber zip in `fab/`, 1:1 fit check, renders, generator
   source; notes in `NOTES.md`) and `HW/REVB/` (schematic r0.3, Gerbers, fit
   check, generator source).
 - **Firmware:** download the ready-made Pico image,

@@ -20,6 +20,8 @@ Placement agreed with Barry 2026-11-20 (`placement-revC.png`,
     python3 view_c.py ../../out ../../revC 18   # top/bottom renders by PARSING the Gerbers
     python3 pdf_c.py ../../out                  # out/fit-check-revC-1to1.pdf (US Letter, print at 100%)
     python3 ../schematic_rev0.4.py ../../wifi-disk-ii-schematic-r0.4.svg
+    python3 ../schematic_trad_rev0.4.py ../../wifi-disk-ii-schematic-r0.4-traditional.svg ../../out/model.json
+                                                # same circuit, drawn with wires; checks its geometry against the board
 
 `board_c.py` is rev B's `board_b.py` with the rev C placement and netlist, plus a
 router cost for nodes one grid step from another net's pad (hand soldering,

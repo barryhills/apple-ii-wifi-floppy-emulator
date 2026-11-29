@@ -10,6 +10,8 @@ firmware (`a2drive.uf2`) and work the same way; the only difference you
 will notice is the activity LED: built in on rev C, an optional change on
 rev B (section 6).
 
+<img src="web-page.jpg" alt="The drive's web page: image carousel and device settings" width="560">
+
 ## 1. Before you plug it into the Apple
 
 **Turn the Apple off before connecting or disconnecting the ribbon, at
