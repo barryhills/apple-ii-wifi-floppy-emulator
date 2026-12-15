@@ -15,6 +15,11 @@ Rev C in its 3D-printed case (case rev A, `ENCLOSURE/REVA/`):
 
 ![Rev C in case rev A](ENCLOSURE/REVA/photo-case-revA.jpg)
 
+The drive's web page (any browser on the same WiFi network): the image
+carousel and the device settings.
+
+<img src="DOCS/web-page.jpg" alt="The drive's web page: image carousel and device settings" width="560">
+
 ## One firmware, either board
 
 There is **one firmware image** and it runs on both boards unchanged: rev B
