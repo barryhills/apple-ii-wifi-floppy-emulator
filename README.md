@@ -11,6 +11,10 @@ floppies.
 | ![Rev C board, built](HW/REVC/photo-revC.jpg) | ![Rev B board, built](HW/REVB/photo-revB.jpg) |
 | 1.54" OLED, activity LED built in | 0.96" OLED, D2 is a power LED (activity LED optional, see below) |
 
+Rev C in its 3D-printed case (case rev A, `ENCLOSURE/REVA/`):
+
+![Rev C in case rev A](ENCLOSURE/REVA/photo-case-revA.jpg)
+
 ## One firmware, either board
 
 There is **one firmware image** and it runs on both boards unchanged: rev B

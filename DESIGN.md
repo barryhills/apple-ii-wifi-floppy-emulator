@@ -2,6 +2,9 @@
 
 Design record for the code and boards in this repository. Keep it current: when
 a decision is made or an open item closes, edit this file in the same session.
+It records what is built and decided only: ideas and plans for future
+revisions live outside the repository (`~/Claude/wifi-disk-ii/IDEAS/`), so
+they never reach GitHub.
 Working agreements and the PROD/DEV folder layout are in `CLAUDE.md` one
 level above the repo (`~/Claude/wifi-disk-ii/CLAUDE.md`, not in git).
 
@@ -22,7 +25,7 @@ in the design assumes either booting from the vdisk or not booting from it.
 Dev loop the project exists for: build on the Mac → `curl` push image →
 `BRUN PROG` from the vdisk (D1 or D2) on the //e. No reboot.
 
-## Status (as of 2026-11-26)
+## Status (as of 2026-11-29)
 
 All work through v0.15 is on `main` (fast-forwarded 2026-11-19); the
 milestone branches named below (m1-...m6, gui-carousel, m3d/m3e) were
@@ -39,6 +42,12 @@ v0.7-settings, v0.7.1, v0.13.1-boot, v0.13.2-dirring mark known-good points.
   section 6). No board-revision setting or detection in firmware; keep it
   that way unless a future board really differs. Photos of both built
   boards: `HW/REVB/photo-revB.jpg`, `HW/REVC/photo-revC.jpg`.
+- **Firmware:** v0.15.4 is current; no firmware work in progress.
+- **Case rev A** (for board rev C) ordered from JLC3DP 2026-12-03;
+  **fitted 2026-12-15, works** (Barry: "ok", a little very minor
+  trimming; clean-up only if more are ordered). Photos and notes:
+  `ENCLOSURE/REVA/NOTES.md`. Board/case pairing:
+  `HW/README.md`, `ENCLOSURE/README.md`.
 - **Board rev C ordered** from JLCPCB (2026-11-20; Barry). Everything is in
   `HW/REVC/` (see its NOTES.md): agreed placement, schematic rev 0.4
   (only change: R5 from Pico pin 21 / GP16, 180 ohm), generator/router/DRC,
@@ -413,6 +422,10 @@ v0.7-settings, v0.7.1, v0.13.1-boot, v0.13.2-dirring mark known-good points.
   btstack, mbedtls). CMakeLists defaults to that path if `PICO_SDK_PATH` unset.
 - ninja 1.13.2, picotool 2.3.1 (Homebrew), cmake 4.4.3 (no issues seen).
 - Homebrew has dropped Intel bottles (Tier 3); MacPorts is the fallback.
+- OpenSCAD 2026.10.11 (`brew install --cask openscad@snapshot`, 2026-12-03,
+  for the case): the stable `openscad` cask (2021.01) is disabled by
+  Homebrew (fails Gatekeeper). CLI `openscad -o x.stl|x.3mf x.scad`;
+  `--backend=manifold` is the fast geometry engine.
 - Build: `cmake -S . -B build -G Ninja && ninja -C build` (production
   binary). Bench/debug binary, same source: `cmake -S . -B build-bench -G
   Ninja -DA2DRIVE_BENCH=ON && ninja -C build-bench` (adds /test/*,
@@ -642,10 +655,7 @@ into the decoder.
     Never delete, upload or rename.
   - *The //e via a disk copier (Copy II+):* writes into the **mounted**
     image only: ordinary drive writes (milestone 6).
-  - *The //e filling an empty slot:* wanted, but the **absolute last feature**.
-  - *A //e selector program* (M, P, rename): wanted, optional, after the
-    core. Needs the knock analysis.
-  - Last mounted image stays mounted across power-off.
+    - Last mounted image stays mounted across power-off.
   - OLED list: open question whether to mark the mounted image (likely yes,
     since the buttons change it).
 - **Rename** (built in v0.6-rename; Barry tested): GUI-only button acting on the selected
@@ -666,28 +676,6 @@ into the decoder.
   no settings are stored, or by holding UP+DOWN at power-on. OLED in setup mode: "Join a2drive-setup / Open 192.168.4.1".
   Not built yet. Check pico-examples' AP DHCP/DNS servers before relying on
   them.
-- **//e configurator: ON HOLD (Barry, 2026-11-15: "the OLED UI will be good
-  for a long time"). Reference design (agreed 2026-11-13; replaces the
-  "knock" idea), kept for later:**
-  - Tracks beyond the image's last track (34 for DSK; up to 39 for a 40-track
-    WOZ) return no readable data, so a 40-track DOS gets I/O ERROR as on a
-    real 35-track drive.
-  - One track beyond any image (e.g. track 41) is the **post office**: RWTS
-    *writes* to its sectors deliver commands (mount row N, rename, protect,
-    delete); RWTS *reads* return replies (image list, mounted row, P flags,
-    last result). The drive synthesizes address fields for that track. No new
-    low-level protocol: the //e program just calls RWTS.
-  - The configurator is an ordinary image in a row, so it's optional. Load:
-    mount it (web/OLED), `BRUN` it from the vdisk.
-  - Guard: the post office only opens while the mounted row is flagged as
-    the configurator (GUI tag, e.g. "C"); mounting another row closes it.
-  - Barry (2026-11-13): DOS refuses I/O past track 34, so the configurator
-    must **bypass DOS** (call RWTS directly, or its own read/write routine).
-    No real floppy mechanism reaches track 41: it exists only in our virtual
-    drive. Expect to learn DOS/controller rules out there by experiment.
-  - To verify before building: what RWTS itself does above track 34; volume
-    check (IOB volume 0 = any). Barry's 40-track drives/DOS are out of scope.
-  - Barry thinks in hex at times ("track 23" = $23 = 35).
 - **Mac emulator (answered 2026-11-13):** Virtual ][ 12.0
   (`nl.xs4all.gp.virtualii`). Its built-in help says "supports both version 1
   and version 2 of the Woz file format". Milestone 3 targets WOZ 2.

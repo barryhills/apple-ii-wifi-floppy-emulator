@@ -74,3 +74,8 @@ R5 top to Pico pin 21 (LED_ACT); R5 180; D2 note "activity"; J3 label covers the
 - (Closed 2026-11-26: boards built from these Gerbers work, so the
   square-pad code is fine.)
 - A low pan-head or nylon screw at the bottom-left hole (under the OLED corner).
+
+## Case rev A
+
+The enclosure for this board lives in `ENCLOSURE/REVA/` (see its NOTES.md,
+which also holds Barry's measurements of the built rev C board).

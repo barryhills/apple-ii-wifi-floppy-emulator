@@ -1,9 +1,0 @@
-SW status in DEV (2026-11-26)
-
-No changes from PROD. Firmware v0.15.4 runs on both boards, rev B and
-rev C (Barry tested rev C 2026-11-26). One firmware, no board setting:
-it always drives the activity LED on GP16 / Pico pin 21 (built in on
-rev C; optional bodge on rev B).
-
-When software work starts, it happens here (DEV/SW/firmware, DEV/SW/tools);
-update this file to say what is in progress.

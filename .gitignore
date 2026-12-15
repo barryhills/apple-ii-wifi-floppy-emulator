@@ -8,3 +8,8 @@ HW/REVB/source/pcb/out*/
 HW/REVC/out/
 SW/firmware/config.json
 DOCS/reference/
+ENCLOSURE/*/out/*.zip
+# Ideas and DEV status stay local (~/Claude/wifi-disk-ii/IDEAS/), never on GitHub
+IDEAS.md
+IDEAS/
+STATUS.txt
