@@ -23,7 +23,9 @@ fitted" below).
 
 The JLC3DP parts came back and fit rev C boards "ok" (Barry): a little
 trimming, very minor. Left as is; it gets cleaned up only if more are
-ordered. The parts as ordered carry
+ordered. The board must be built for the case: C3 on its side, Pico
+1 mm off the PCB, buttons and display at lid height (see "Building a
+rev C board for this case" below). The parts as ordered carry
 the raised pin-1 mark, not the later dimple.
 
 ![Case rev A on a rev C board](photo-case-revA.jpg)
@@ -135,11 +137,16 @@ the OLED), then measures for corrections.
 
 ## Building a rev C board for this case
 
-- **C3** must be folded over (or be under 7 mm tall) to fit under the lid.
-- **Pico dropped 3 mm** (header spacers removed). While soldering, a
-  temporary 0.5 mm spacer keeps it off the tented vias; remove it after.
-- **OLED:** remove the module's mounting tab over the board's bottom-left
-  hole; the module is held by its 4 soldered header pins plus spacers
-  between board and module body, at the height that puts the glass level
-  with the lid's window.
+How Barry built the boards that fit the case (2026-12-15). A board
+built for bare use (as in `HW/REVC/`) will not fit under the lid.
+
+- **C3 (10 µF):** laid on its side on the board, not standing up.
+- **Pico:** mounted 1 mm off the PCB's top surface (header spacers
+  removed), not on its usual header height.
+- **Buttons (UP, DOWN, ENTER) and the OLED:** soldered at the height
+  that suits the lid: switch stems reach up through the lid's holes, and
+  the OLED glass sits at the lid's window. For the OLED, remove the
+  module's mounting tab over the board's bottom-left hole; the module is
+  held by its 4 soldered header pins plus spacers between board and
+  module body.
 - **ACT LED:** soldered at the height that puts it at the lid's hole.
