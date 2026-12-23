@@ -12,6 +12,9 @@
 //   POST   /restart       restart the drive
 //   POST   /rename/N?name=X     rename row N (the file type is kept)
 //   GET    /image         download the mounted image
+//   GET    /writelog      diagnostic: raw WRDATA intervals since the last clear
+//                         (freezes the log; tools/wlog.py decodes it)
+//   DELETE /writelog      clear the write log and start logging again
 //   GET    /image.woz     test only (A2DRIVE_BENCH): mounted .dsk GCR-encoded as WOZ 2
 //
 // Mount and delete write the flash directory, so like uploads they run in
@@ -42,6 +45,7 @@
 #include "clock.h"
 #include "config.h"
 #include "diag.h"
+#include "drive.h"
 #include "http.h"
 #include "json.h"
 #if A2DRIVE_BENCH
@@ -219,6 +223,41 @@ static void get_image(conn_t *c, int row)
     http_set_user(c, (void *)(uintptr_t)(im.slot + 1));
     http_set_on_close(c, download_closed);
     http_respond(c, 200, "application/octet-stream", im.data, im.size, false, extra);
+}
+
+// ---------------------------------------------------------- GET /writelog
+// Little-endian: "WLOG", u32 version 1, u32 capture ticks per us, u32
+// writes, u32 intervals; then per write the 8 u32 of drive_wlog_write_t;
+// then the intervals as u16 ticks (0 = a write's first edge).
+
+static struct {
+    const drive_wlog_write_t *w;
+    const uint16_t *iv;
+    uint32_t nw, ni, tpu;
+} wl;
+
+static void wlog_fill(void *ctx, size_t off, uint8_t *dst, size_t n)
+{
+    (void)ctx;
+    uint32_t hdr[5] = { 0x474F4C57u, 1, wl.tpu, wl.nw, wl.ni };    // "WLOG"
+    size_t hs = sizeof hdr, ws = wl.nw * sizeof(drive_wlog_write_t);
+    for (size_t k = 0; k < n; k++, off++) {
+        if (off < hs)
+            dst[k] = ((const uint8_t *)hdr)[off];
+        else if (off < hs + ws)
+            dst[k] = ((const uint8_t *)wl.w)[off - hs];
+        else
+            dst[k] = ((const uint8_t *)wl.iv)[off - hs - ws];
+    }
+}
+
+static void get_writelog(conn_t *c)
+{
+    wl.nw = (uint32_t)drive_wlog(&wl.w, &wl.iv, &wl.tpu);
+    wl.ni = drive_wlog_ints();
+    size_t len = 20 + wl.nw * sizeof(drive_wlog_write_t) + wl.ni * 2u;
+    http_respond_stream(c, 200, "application/octet-stream", len, wlog_fill, NULL,
+                        "Content-Disposition: attachment; filename=\"writelog.bin\"\r\n");
 }
 
 #if A2DRIVE_BENCH
@@ -706,6 +745,14 @@ static void handle(conn_t *c)
         if (!get)
             return method_not_allowed(c, "GET");
         get_image(c, store_mounted());
+    } else if (strcmp(p, "/writelog") == 0) {
+        if (get)
+            get_writelog(c);
+        else if (del) {
+            drive_wlog_clear();
+            http_respond_text(c, 200, "write log cleared\n");
+        } else
+            method_not_allowed(c, "GET, DELETE");
 #if A2DRIVE_BENCH
     } else if (strcmp(p, "/test/stream") == 0) {
         char t[8] = "0";

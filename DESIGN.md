@@ -43,6 +43,63 @@ v0.7-settings, v0.7.1, v0.13.1-boot, v0.13.2-dirring mark known-good points.
   that way unless a future board really differs. Photos of both built
   boards: `HW/REVB/photo-revB.jpg`, `HW/REVC/photo-revC.jpg`.
 - **Firmware:** v0.15.4 is current; no firmware work in progress.
+- **Writes fail on another //e (2026-12-22, branch `fix-iie-writes`, open).**
+  Copy II+ (file copy: I/O ERROR; track copy: fails at once) onto blank
+  Virtual ][ WOZ images. The drive wrote the damage: row 9 track 0 and every
+  track of row 8 (Barry's track-by-track copy) hold mostly valid 6-and-2
+  nibbles, but no D5 AA 96/AD survives, intervals stay 1-3 cells, slightly
+  more 1s than normal, and one stretch repeats 2,1,1,1,2,1,1,3 cells where
+  a self-sync gap would be 1,1,1,1,1,1,1,3. So wrdec turned the //e's
+  WRDATA into wrong cell counts, many per track. Cause not yet known: a
+  constant rise/fall skew in simulation gives a different pattern. The
+  November tests on another //e passed. **v0.15.5 adds a write log**
+  (`GET /writelog`, `DELETE /writelog`, `SW/tools/wlog.py`; raw intervals
+  of the writes since the last clear, 8,192 production / 2,048 bench,
+  +17 KB RAM; core 1 still RAM-only); bench-checked with `/test/write`
+  at 3.910 and 3.958 us (zero residual). Next: Barry captures one failing
+  write on that //e. Boot failure of "PI T0" etc. on that //e: not
+  explained; their track 0 reads cleanly in a latch model from any start
+  bit, and the loader uses only the boot ROM's read routine.
+  **Controller:** the vdisk was on a BMOW Yellowstone in slot 7 (real
+  floppy on a Disk II card in slot 6), not a Disk II card. The Yellowstone
+  manual (BMOW, rev. 2022-05-02, p. 8, section 5) names Copy II+ among the
+  programs that need its *Disk II Mode* (DIP switch 4 ON, or Ctrl-D at
+  power-on, or `IN#7`); in normal mode it is not a vanilla Disk II card.
+  The 2019 open-source Yellowstone FPGA design (IWM/Liron,
+  github.com/steve-chamberlin/fpga-disk-controller) has no Disk II mode,
+  so its write timing in either mode is not known from source.
+  **Stock Disk II card fails too** (wifid4, v0.15.4: DELETE works, SAVE
+  gives I/O ERROR on .dsk and .woz; T17/T34 sectors lost, self-syncs
+  merged into long runs of 1s): not the Yellowstone.
+  **Cause found with the write log (wifid2, SAVE on BeagleBag.woz,
+  2026-12-22):** WRDATA carries pulses narrower than one capture tick
+  (< 13 ns; 1,669 of 8,192 intervals), locked to the 4.000 us grid of our
+  own RDDATA, which keeps playing during a write, and spread evenly over
+  the //e's 3.916 us write cells. Each pulse adds two edges, so wrdec
+  counted extra 1s. Separately, one SAVE became 41 writes, each starting
+  where the last was still running: a single high sample of WRREQ*/ENABLE*
+  ended the write mid-field. Crosstalk somewhere between GP10 and the
+  controller; where is not known (the rev C board's RDDATA and WRDATA
+  traces are not neighbours; the ribbon has pin 17, unconnected, between
+  16 and 18). **v0.15.6 fix (branch fix-iie-writes):** RDDATA held at idle
+  during a write (pad override; the player keeps running so the angle is
+  kept); `wrdec_filter()` drops pulses < 1/16 us (a pulse and the piece
+  after it join the interval before); a write ends only after WRREQ* has
+  read high for 2 us. The captured log through the filter decodes at
+  3.916 us with almost every interval within 0.04 cell and D5 AA AD fields
+  intact. Host test `wrdec_test.c` adds spike runs (pass). Bench
+  (wifid2, v0.15.6-bench): /test/write at 3.85/3.91/3.958/4.05 us, T0 S0,
+  T17 S3, T34 S15 all pass, one write each. **First //e SAVE on v0.15.6
+  (wifid2, same //e, .woz) passed:** 7 writes = 7 whole data fields, zero
+  spikes in the raw log (RDDATA quiet removed them at the source), every
+  interval on 3.917 us cells except the controller's last two edges after
+  DE AA; image reads 560/560 sectors, file in the catalog. Then .dsk and
+  a bigger file (70 writes, 10 saves, 0 lost sectors): .woz 560/560
+  sectors; QA (3,538 bytes, 15 sectors) saved to both the .woz and the
+  .dsk, byte-identical; .dsk DELETEs correct (free count adds up); FINALQA
+  = BUZZWORD's first 3 data sectors exactly (DOS DISK FULL on a disk with
+  4 free sectors, partial file left as DOS does). Heartbeat: onboard LED
+  50 ms on / 2000 ms off while joined (Barry).
 - **Case rev A** (for board rev C) ordered from JLC3DP 2026-12-03;
   **fitted 2026-12-15, works** (Barry: "ok", a little very minor
   trimming; clean-up only if more are ordered). Photos and notes:

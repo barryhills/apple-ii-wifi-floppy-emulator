@@ -84,6 +84,12 @@
 #define NO_TRACK     0xFF
 #define WRITEBACK_QUIET_MS  500     // write back after this long without a write
 #define MAX_TRAIL_ZEROS     16      // zeros written after the last edge of a write
+// A write ends only once WRREQ* (or ENABLE*) has read high for this long.
+// On a //e (2026-12-22) one SAVE became 41 writes, each starting where the
+// last was still running: a single high sample, likely a spike like those
+// on WRDATA, ended the write mid-field. The controller ends a write for
+// good, so a short wait costs nothing but a cell of trailing zeros.
+#define WRITE_END_US        2
 #define WRCAP_EDGE_COUNTS   2       // wrcap.pio spends 4-5 cycles per edge outside its count
 
 // Track pool. Big enough for any image the store accepts: a WOZ file is at
@@ -110,6 +116,22 @@ static volatile uint32_t trk_gen[QPOS];     // +1 at write start and end (odd = 
 static volatile bool pub_writing;
 static volatile uint32_t pub_writes, pub_write_bits, pub_write_end, pub_fifo_full, pub_resyncs;
 static volatile uint32_t pub_write_cell16;  // the last write's cell estimate (ticks x16)
+
+// Write log (diagnostic, both binaries): the raw WRDATA intervals (capture
+// ticks, as wrdec_cells() gets them) of the writes since the log was last
+// cleared, until it is full. Core 1 fills it; core 0 reads it only after
+// asking core 1 to freeze it (wlog_freeze), and clears it the same way.
+// Host side: tools/wlog.py.
+#if A2DRIVE_BENCH
+#define WLOG_INTS    2048           // the bench binary's capture buffers leave no room for more
+#else
+#define WLOG_INTS    8192           // 16 KB: a DOS sector write is ~2,900 intervals
+#endif
+#define WLOG_WRITES  32
+static uint16_t wlog[WLOG_INTS];
+static drive_wlog_write_t wlog_w[WLOG_WRITES];
+static volatile uint32_t wlog_n, wlog_nw;
+static volatile bool wlog_frozen, wlog_clear_req;
 
 // Core 0 -> core 1, set once or while no write is in progress.
 static volatile bool want_wp = true;        // WRPROT level, and no writes
@@ -146,10 +168,11 @@ static void __not_in_flash_func(publish_angle)(uint32_t cell, uint32_t cells, ui
 
 // Core 1's write in progress.
 static struct {
-    bool     on, first;
+    bool     on, first, first_logged, off;   // off: WRREQ* seen high at t_off
     int      trk;
+    int      wl;            // this write's wlog_w entry, -1 = not logged
     uint32_t *buf;
-    uint32_t cells, pos, t0, t_last, bits;
+    uint32_t cells, pos, t0, t_last, bits, t_off;
     wrdec_t  dec;
 } W;
 
@@ -219,8 +242,46 @@ static void __not_in_flash_func(resync_tail)(void)
     pub_resyncs++;
 }
 
+// RDDATA held at its idle level during a write (true), or played again
+// (false). On a //e (2026-12-22, write log) WRDATA carried pulses under
+// 13 ns wide, locked to the 4.000 us grid of our RDDATA (which kept playing
+// during the write) and spread evenly over the //e's 3.91 us write cells:
+// crosstalk from RDDATA onto WRDATA somewhere between the Pico and the
+// controller. Each pulse split a cell, wrecking the written data. We
+// assume the controller ignores read data while writing (it shifts its
+// data latch out in write mode); not verified against a source. The player
+// keeps running, so the disk's angle is untouched; only the pad output is
+// overridden (IO_BANK0 OUTOVER: the player's idle-low sense is INVERT, so
+// idle = force low; idle-high sense is NORMAL, idle = force high).
+static uint32_t rd_outover;
+static void __not_in_flash_func(rddata_quiet)(bool quiet)
+{
+    io_rw_32 *ctrl = &io_bank0_hw->io[PLAYER_PIN].ctrl;
+    if (quiet) {
+        rd_outover = (*ctrl & IO_BANK0_GPIO0_CTRL_OUTOVER_BITS) >> IO_BANK0_GPIO0_CTRL_OUTOVER_LSB;
+        uint32_t idle = rd_outover == GPIO_OVERRIDE_INVERT ? GPIO_OVERRIDE_LOW : GPIO_OVERRIDE_HIGH;
+        hw_write_masked(ctrl, idle << IO_BANK0_GPIO0_CTRL_OUTOVER_LSB, IO_BANK0_GPIO0_CTRL_OUTOVER_BITS);
+    } else {
+        hw_write_masked(ctrl, rd_outover << IO_BANK0_GPIO0_CTRL_OUTOVER_LSB, IO_BANK0_GPIO0_CTRL_OUTOVER_BITS);
+    }
+}
+
+// One interval into the log (0 = the write's first edge, whose interval
+// began before the write).
+static inline __attribute__((always_inline)) void wlog_put(uint32_t ticks)
+{
+    if (W.wl < 0 || wlog_frozen || wlog_n >= WLOG_INTS)
+        return;
+    wlog[wlog_n++] = (uint16_t)(ticks > 0xFFFF ? 0xFFFF : ticks);
+    wlog_w[W.wl].count++;
+}
+
 static void __not_in_flash_func(write_end)(uint32_t now)
 {
+    uint32_t iv;
+    if (!W.first && wrdec_flush(&W.dec, &iv))
+        put_interval(wrdec_cells(&W.dec, iv));
+    rddata_quiet(false);
     if (!W.first) {
         // The write current stays on after the last transition: the cells
         // up to WRREQ* going high are zeros (a few at most for DOS).
@@ -231,6 +292,8 @@ static void __not_in_flash_func(write_end)(uint32_t now)
             put_cell(0);
         resync_tail();
     }
+    if (W.wl >= 0)
+        wlog_w[W.wl].bits = W.bits;
     trk_gen[W.trk]++;                       // even: done
     W.on = false;
     pub_write_bits = W.bits;
@@ -263,6 +326,14 @@ static void __not_in_flash_func(core1_main)(void)
             }
             __dmb();
             ack_seq = s;
+        }
+
+        if (wlog_clear_req && !W.on) {
+            wlog_n = 0;
+            wlog_nw = 0;
+            wlog_frozen = false;
+            __dmb();
+            wlog_clear_req = false;
         }
 
         // Inputs, all at once. The stepper is powered only while the drive
@@ -332,8 +403,25 @@ static void __not_in_flash_func(core1_main)(void)
             W.cells = W.buf[0] + 1;
             W.pos = (a_cell + (now - a_time) / 4) % a_cells;    // under the head now
             W.t0 = W.t_last = now;
+            W.off = false;
             W.bits = 0;
             wrdec_init(&W.dec, ticks_per_us);
+            rddata_quiet(true);
+            W.first_logged = false;
+            W.wl = -1;
+            if (!wlog_frozen && wlog_nw < WLOG_WRITES && wlog_n < WLOG_INTS) {
+                drive_wlog_write_t *e = &wlog_w[wlog_nw];
+                e->track = (uint32_t)W.trk;
+                e->qtrack = (uint32_t)st.q;
+                e->start = W.pos;
+                e->cells = W.cells;
+                e->first = wlog_n;
+                e->count = 0;
+                e->bits = 0;
+                e->t_us = now;
+                W.wl = (int)wlog_nw;
+                wlog_nw = wlog_nw + 1;
+            }
             trk_gen[W.trk]++;                       // odd: being written
             pub_writing = true;
         }
@@ -350,12 +438,24 @@ static void __not_in_flash_func(core1_main)(void)
                     put_interval(n ? n : 1);
                     W.first = false;
                 } else {
-                    put_interval(wrdec_cells(&W.dec, ticks + WRCAP_EDGE_COUNTS));
+                    uint32_t iv;
+                    if (wrdec_filter(&W.dec, ticks + WRCAP_EDGE_COUNTS, &iv))
+                        put_interval(wrdec_cells(&W.dec, iv));
                 }
+                wlog_put(W.first_logged ? ticks + WRCAP_EDGE_COUNTS : 0);
+                W.first_logged = true;
                 W.t_last = t;
             }
-            if (!wreq || playing != W.trk)
+            if (playing != W.trk) {
                 write_end(timer_hw->timerawl);
+            } else if (wreq) {
+                W.off = false;
+            } else if (!W.off) {
+                W.off = true;
+                W.t_off = now;
+            } else if (now - W.t_off >= WRITE_END_US) {
+                write_end(W.t_off);
+            }
         }
 
         pub_q = st.q;
@@ -840,3 +940,24 @@ bool drive_angle(uint32_t *cell, uint32_t *cells, uint32_t *at_us)
     } while ((s & 1) || s != ang_seq);
     return s != 0;
 }
+
+// ---------------------------------------------------------------- write log
+
+void drive_wlog_clear(void)
+{
+    wlog_clear_req = true;      // core 1 clears it at once, or when the write in progress ends
+}
+
+// Freeze the log (no more entries) and describe it. The write in progress,
+// if any, stops being logged at once.
+size_t drive_wlog(const drive_wlog_write_t **writes, const uint16_t **ints, uint32_t *tpu)
+{
+    wlog_frozen = true;
+    __dmb();
+    *writes = wlog_w;
+    *ints = wlog;
+    *tpu = ticks_per_us;
+    return wlog_nw;
+}
+
+uint32_t drive_wlog_ints(void) { return wlog_n; }

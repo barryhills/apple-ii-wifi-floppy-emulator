@@ -52,19 +52,30 @@ int main(void)
     diag_watchdog_start();
 
     // LED: solid on from power-on until joined to a WiFi network (and again
-    // whenever the link drops); 1 Hz blink while joined. Once joined, a
-    // steady LED means the main loop stopped. It can't light before
+    // whenever the link drops); while joined a short blink, 50 ms on then
+    // 2000 ms off (Barry, 2026-12-22). Once joined, an LED that stays on
+    // or stays off means the main loop stopped. Each phase is timed from
+    // when it actually began, so a slow loop pass (OLED redraw ~25 ms)
+    // stretches a phase instead of skipping a blink. It can't light before
     // cyw43_arch_init(): the LED sits on the WiFi chip, so only send changes.
     int led = -1;
+    uint64_t led_t = 0;             // when the current blink phase began
     for (;;) {
         diag_feed();
         net_poll();
         bool busy = api_poll();
         drive_poll();
         oled_poll();
-        uint32_t ds = (uint32_t)(time_us_64() / 100000);       // 100 ms units
-        int want = net_is_up() ? (ds % 10) < 5 : 1;
+        uint64_t now = time_us_64();
+        int want;
+        if (!net_is_up())
+            want = 1;
+        else if (led == 1)
+            want = now - led_t < 50000 ? 1 : 0;         // on 50 ms
+        else
+            want = now - led_t < 2000000 ? 0 : 1;       // off 2000 ms
         if (want != led) {
+            led_t = now;
             cyw43_arch_gpio_put(CYW43_WL_GPIO_LED_PIN, want);
             led = want;
         }

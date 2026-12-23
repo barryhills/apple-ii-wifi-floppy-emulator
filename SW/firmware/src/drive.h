@@ -62,6 +62,19 @@ void drive_scratch_release(void);
 // then the bits), or NULL if that position is empty. Bench tests only.
 const uint32_t *drive_track_at(int q);
 void drive_reset_loop_max(void);
+
+// Write log (diagnostic): raw WRDATA intervals of the writes since the last
+// clear (GET /writelog, DELETE /writelog; tools/wlog.py reads it).
+typedef struct {
+    uint32_t track, qtrack;     // pool track index, head quarter track
+    uint32_t start, cells;      // first cell written, track length in cells
+    uint32_t first, count;      // this write's intervals in the log
+    uint32_t bits;              // cells the write put on the track
+    uint32_t t_us;              // start, 1 us timer
+} drive_wlog_write_t;
+void drive_wlog_clear(void);
+size_t drive_wlog(const drive_wlog_write_t **writes, const uint16_t **ints, uint32_t *ticks_per_us);
+uint32_t drive_wlog_ints(void);
 size_t drive_status_json(char *buf, size_t n);          // a JSON object
 void drive_oled_line(char *buf, size_t n);              // e.g. "Track 17  ON"
 

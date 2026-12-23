@@ -21,6 +21,10 @@
 typedef struct {
     uint32_t cell16;        // cell length in ticks x16
     uint32_t lo16, hi16;    // clamp for the estimate
+    // Glitch filter (wrdec_filter): one interval held back.
+    uint32_t glitch;        // intervals shorter than this are not real edges
+    uint32_t pend;          // the interval held back, in ticks
+    int      have, merge;   // pend is valid; the next interval joins pend
 } wrdec_t;
 
 // ticks_per_us: the capture clock. Starts at 3.93 us, clamps to 3.6-4.3 us.
@@ -29,6 +33,48 @@ static inline void wrdec_init(wrdec_t *d, uint32_t ticks_per_us)
     d->cell16 = ticks_per_us * WRDEC_FRAC * 393u / 100u;
     d->lo16 = ticks_per_us * WRDEC_FRAC * 360u / 100u;
     d->hi16 = ticks_per_us * WRDEC_FRAC * 430u / 100u;
+    d->glitch = ticks_per_us / 16u;             // 62 ns
+    d->pend = 0;
+    d->have = d->merge = 0;
+}
+
+// Glitch filter, ahead of wrdec_cells(). On a //e (2026-12-22, write log)
+// WRDATA carried pulses narrower than one capture tick (< 13 ns), locked to
+// the 4.000 us grid of our own RDDATA and spread evenly over the //e's
+// 3.91 us write cells. Each adds two edges, splitting one real interval
+// a+s+b into a, s, b, and the decoder counted each piece as a cell. The
+// controller never makes two transitions closer than one ~3.9 us cell, so
+// an interval shorter than d->glitch (1/16 us) is such a pulse: it and the
+// next interval join the interval held back. Real pieces next to a pulse
+// can be any length, so the threshold is the pulse width, not the cell.
+// Returns 1 and sets *out when an interval is ready; wrdec_flush() at the
+// end of the write gives the last one.
+static inline int wrdec_filter(wrdec_t *d, uint32_t ticks, uint32_t *out)
+{
+    if (d->merge) {             // the piece after a pulse closes it, even a
+        d->pend += ticks;       // short one (a pulse straddling a real edge)
+        d->merge = 0;
+        return 0;
+    }
+    if (d->have && ticks < d->glitch) {
+        d->pend += ticks;
+        d->merge = 1;
+        return 0;
+    }
+    int ready = d->have;
+    *out = d->pend;
+    d->pend = ticks;
+    d->have = 1;
+    return ready;
+}
+
+static inline int wrdec_flush(wrdec_t *d, uint32_t *out)
+{
+    int ready = d->have;
+    *out = d->pend;
+    d->have = d->merge = 0;
+    d->pend = 0;
+    return ready;
 }
 
 // Cells in this interval (>= 1), updating the estimate.
