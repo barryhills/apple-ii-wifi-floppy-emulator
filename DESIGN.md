@@ -42,8 +42,10 @@ v0.7-settings, v0.7.1, v0.13.1-boot, v0.13.2-dirring mark known-good points.
   section 6). No board-revision setting or detection in firmware; keep it
   that way unless a future board really differs. Photos of both built
   boards: `HW/REVB/photo-revB.jpg`, `HW/REVC/photo-revC.jpg`.
-- **Firmware:** v0.15.4 is current; no firmware work in progress.
-- **Writes fail on another //e (2026-12-22, branch `fix-iie-writes`, open).**
+- **Firmware:** v0.15.6 on `dev` (write fix, below); PROD and the
+  released boards are on v0.15.4 until it is promoted.
+- **Writes failed on another //e: fixed in v0.15.6 (2026-12-22, on `dev`;
+  Barry's sign-off with Copy II+ still to come).**
   Copy II+ (file copy: I/O ERROR; track copy: fails at once) onto blank
   Virtual ][ WOZ images. The drive wrote the damage: row 9 track 0 and every
   track of row 8 (Barry's track-by-track copy) hold mostly valid 6-and-2
@@ -81,7 +83,7 @@ v0.7-settings, v0.7.1, v0.13.1-boot, v0.13.2-dirring mark known-good points.
   ended the write mid-field. Crosstalk somewhere between GP10 and the
   controller; where is not known (the rev C board's RDDATA and WRDATA
   traces are not neighbours; the ribbon has pin 17, unconnected, between
-  16 and 18). **v0.15.6 fix (branch fix-iie-writes):** RDDATA held at idle
+  16 and 18). **v0.15.6 fix:** RDDATA held at idle
   during a write (pad override; the player keeps running so the angle is
   kept); `wrdec_filter()` drops pulses < 1/16 us (a pulse and the piece
   after it join the interval before); a write ends only after WRREQ* has
