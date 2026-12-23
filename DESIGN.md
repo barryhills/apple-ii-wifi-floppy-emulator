@@ -25,7 +25,7 @@ in the design assumes either booting from the vdisk or not booting from it.
 Dev loop the project exists for: build on the Mac → `curl` push image →
 `BRUN PROG` from the vdisk (D1 or D2) on the //e. No reboot.
 
-## Status (as of 2026-11-29)
+## Status (as of 2026-12-22)
 
 All work through v0.15 is on `main` (fast-forwarded 2026-11-19); the
 milestone branches named below (m1-...m6, gui-carousel, m3d/m3e) were
@@ -42,10 +42,14 @@ v0.7-settings, v0.7.1, v0.13.1-boot, v0.13.2-dirring mark known-good points.
   section 6). No board-revision setting or detection in firmware; keep it
   that way unless a future board really differs. Photos of both built
   boards: `HW/REVB/photo-revB.jpg`, `HW/REVC/photo-revC.jpg`.
-- **Firmware:** v0.15.6 on `dev` (write fix, below); PROD and the
-  released boards are on v0.15.4 until it is promoted.
-- **Writes failed on another //e: fixed in v0.15.6 (2026-12-22, on `dev`;
-  Barry's sign-off with Copy II+ still to come).**
+- **Firmware:** v0.15.6, promoted to PROD 2026-12-22 (tag
+  `prod-REVC-fw0.15.6`); boards other than wifid2 are flashed as Barry
+  chooses.
+- **Writes failed on another //e: fixed in v0.15.6 (2026-12-22; Barry
+  signed it off after a Copy II+ track copy with the vdisk as D2: two
+  whole-disk copies, 70 track writes, both images 560/560 sectors,
+  catalog and programs run; the logged whole-track write, 52,610 cells
+  at 3.917 us, had no spikes).**
   Copy II+ (file copy: I/O ERROR; track copy: fails at once) onto blank
   Virtual ][ WOZ images. The drive wrote the damage: row 9 track 0 and every
   track of row 8 (Barry's track-by-track copy) hold mostly valid 6-and-2

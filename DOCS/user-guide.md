@@ -110,7 +110,7 @@ second after the writing stops.
 | LED | Meaning |
 |---|---|
 | Solid on | Starting up, or not on WiFi (connecting, or setup mode) |
-| Slow blink, once a second | On WiFi, working |
+| Short blink every 2 seconds | On WiFi, working |
 | Stops blinking (stuck on or off) | The firmware stopped. The drive restarts itself within about 4 s |
 
 **Activity LED** (D2, marked ACT on rev C; on rev B only with the optional
@@ -124,6 +124,11 @@ change in section 6):
 
 Switching off while it's lit can lose the last write. The image itself
 stays intact.
+
+The light follows the controller: it stays on while the Apple keeps the
+drive selected. A program that never turns the drive motor off (for
+example a custom boot loader that does not touch `$C088,X`) leaves it on
+until the Apple is reset. A real Disk II's red light would stay on too.
 
 ## 6. Optional: activity LED (rev B board)
 
